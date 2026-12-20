@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>スマホと脳、そして「自分の力」</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --forest-900: #064e3b;
+      --forest-800: #065f46;
+      --emerald-600: #059669;
+      --emerald-500: #10b981;
+      --mint-100: #d1fae5;
+      --mint-50: #ecfdf5;
+      --bg-soft: #f3f7f4;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --accent-amber: #d97706;
+      --accent-amber-bg: #fef3c7;
+      --accent-coral: #e11d48;
+      --accent-coral-bg: #ffe4e6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #0b241c;
+      color: var(--slate-900);
+    }
+
+    /* 16:9 Stage centered in viewport */
+    #viewport {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    #deck {
+      position: relative;
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 24px);
+      background: var(--bg-soft);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Slide Base */
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 44px 56px 86px 56px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(48px) scale(0.985);
+      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.48s;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0) scale(1);
+      z-index: 2;
+    }
+
+    .slide.prev {
+      opacity: 0;
+      transform: translateX(-48px) scale(0.985);
+      z-index: 1;
+    }
+
+    /* Staggered Entrance Animations */
+    .anim-item {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slide.active .anim-item {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .slide.active .delay-1 { transition-delay: 0.12s; }
+    .slide.active .delay-2 { transition-delay: 0.24s; }
+    .slide.active .delay-3 { transition-delay: 0.36s; }
+    .slide.active .delay-4 { transition-delay: 0.48s; }
+
+    /* Highlight Pills */
+    .highlight-amber {
+      background: linear-gradient(transparent 60%, #fde68a 60%);
+      font-weight: 900;
+      padding: 0 4px;
+    }
+
+    .highlight-coral {
+      background: linear-gradient(transparent 60%, #fecdd3 60%);
+      color: #9f1239;
+      font-weight: 900;
+      padding: 0 4px;
+    }
+
+    /* Slide 4: Animated Meters */
+    .meter-fill {
+      width: 0%;
+      transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+    }
+
+    .slide.active .meter-fill-accel {
+      width: 92%;
+    }
+
+    .slide.active .meter-fill-brake {
+      width: 28%;
+    }
+
+    /* Slide 7: Pushing-out Bar */
+    .squeeze-smart {
+      width: 28%;
+      transition: width 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+    }
+    .squeeze-life {
+      width: 72%;
+      transition: width 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+    }
+    .slide.active .squeeze-smart {
+      width: 68%;
+    }
+    .slide.active .squeeze-life {
+      width: 32%;
+    }
+
+    /* Slide 9 Glowing Prompt Box */
+    @keyframes gentleGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35), 0 18px 40px rgba(0, 0, 0, 0.28); }
+      50% { box-shadow: 0 0 28px 6px rgba(251, 191, 36, 0.5), 0 18px 40px rgba(0, 0, 0, 0.28); }
+    }
+    .glow-box {
+      animation: gentleGlow 3.2s ease-in-out infinite;
+    }
+
+    /* Subtle Float for Title SVG */
+    @keyframes subtleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .float-slow {
+      animation: subtleFloat 4.5s ease-in-out infinite;
+    }
+
+    /* Navigation Bar */
+    #controls {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 70px;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+      background: linear-gradient(to top, rgba(6, 78, 59, 0.08), transparent);
+      pointer-events: none;
+    }
+
+    #controls > * {
+      pointer-events: auto;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 24px;
+      font-size: 20px;
+      font-weight: 700;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: 0 6px 16px rgba(6, 78, 59, 0.2);
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(6, 78, 59, 0.28);
+    }
+
+    .nav-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-prev {
+      background: #ffffff;
+      color: #064e3b;
+    }
+
+    .btn-next {
+      background: #065f46;
+      color: #ffffff;
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      height: 8px;
+      width: 240px;
+      background: rgba(6, 78, 59, 0.18);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #059669;
+      border-radius: 9999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Responsive Typography */
+    .slide-title {
+      font-size: clamp(28px, 3.2vw, 44px);
+      font-weight: 900;
+      color: #064e3b;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: #065f46;
+      color: #ecfdf5;
+      font-size: clamp(14px, 1.3vw, 18px);
+      font-weight: 700;
+      padding: 6px 18px;
+      border-radius: 9999px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <main id="deck" aria-label="授業スライド：スマホと脳、そして「自分の力」">
+
+      <!-- Slide 1: Title (バッジ削除・タイトル拡大＋シャドウ) -->
+      <section class="slide active" style="background: linear-gradient(135deg, #064e3b 0%, #047857 55%, #10b981 100%); color: #ffffff; justify-content: center;">
+        <div class="flex items-center justify-between gap-8 h-full">
+          <div class="w-[66%] flex flex-col justify-center">
+            <h1 class="anim-item delay-1 font-black leading-[1.15] tracking-tight mb-8" style="font-size: clamp(50px, 6vw, 84px); text-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);">
+              スマホと脳、<br />
+              そして<span class="text-amber-300">「自分の力」</span>
+            </h1>
+            <p class="anim-item delay-2 font-bold text-emerald-50 bg-black/15 rounded-2xl px-7 py-4 inline-block w-fit border border-white/20 shadow-lg" style="font-size: clamp(22px, 2.5vw, 34px);">
+              〜「使われる側」から「使いこなす側」へ〜
+            </p>
+          </div>
+          <!-- Brain + Smartphone + Shield SVG Illustration -->
+          <div class="w-[34%] flex items-center justify-center anim-item delay-2">
+            <svg viewBox="0 0 360 360" class="w-full max-w-[360px] float-slow drop-shadow-2xl" role="img" aria-label="脳とスマートフォンと自分を守る盾のイラスト">
+              <circle cx="180" cy="180" r="158" fill="rgba(255,255,255,0.12)" />
+              <circle cx="180" cy="180" r="126" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.35)" stroke-width="3" stroke-dasharray="10 8" />
+              <g transform="translate(55, 80)">
+                <path d="M55,95 C25,95 10,72 15,50 C8,30 28,12 52,18 C65,2 95,4 105,22 C125,18 142,35 135,55 C148,75 132,98 108,95 Z" fill="#a7f3d0" stroke="#064e3b" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M52,32 C68,38 68,58 50,62 M95,28 C82,36 86,56 105,58 M72,18 L72,88" fill="none" stroke="#065f46" stroke-width="4" stroke-linecap="round"/>
+              </g>
+              <g transform="translate(178, 128) rotate(8)">
+                <rect x="0" y="0" width="96" height="162" rx="18" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+                <rect x="10" y="20" width="76" height="114" rx="8" fill="#ecfdf5"/>
+                <circle cx="48" cy="147" r="6" fill="#94a3b8"/>
+                <rect x="20" y="34" width="56" height="14" rx="4" fill="#10b981"/>
+                <rect x="20" y="58" width="40" height="10" rx="4" fill="#6ee7b7"/>
+                <rect x="20" y="76" width="52" height="10" rx="4" fill="#a7f3d0"/>
+                <rect x="20" y="96" width="56" height="26" rx="6" fill="#fbbf24"/>
+              </g>
+              <g transform="translate(78, 195)">
+                <path d="M50,0 L96,18 L86,74 C78,100 50,114 50,114 C50,114 22,100 14,74 L4,18 Z" fill="#fbbf24" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M32,56 L45,70 L70,40" fill="none" stroke="#064e3b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 2: 導入 -->
+      <section class="slide">
+        <div class="mb-6">
+          <span class="title-badge">導入</span>
+          <h2 class="slide-title">こんな経験、ありませんか？</h2>
+        </div>
+        <div class="flex flex-col gap-6 justify-center flex-1">
+          <div class="anim-item delay-1 bg-white rounded-3xl p-6 px-8 shadow-md border-l-[12px] border-emerald-600 flex items-center gap-6">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+              </svg>
+            </div>
+            <p class="font-bold text-slate-900" style="font-size: clamp(22px, 2.6vw, 34px);">テスト前なのに、気づいたら<span class="highlight-amber">1時間たっていた</span></p>
+          </div>
+          <div class="anim-item delay-2 bg-white rounded-3xl p-6 px-8 shadow-md border-l-[12px] border-amber-500 flex items-center gap-6">
+            <div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+            </div>
+            <p class="font-bold text-slate-900" style="font-size: clamp(22px, 2.6vw, 34px);">「あと1回だけ」と思って、<span class="highlight-amber">寝る時間が遅くなった</span></p>
+          </div>
+          <div class="anim-item delay-3 bg-white rounded-3xl p-6 px-8 shadow-md border-l-[12px] border-rose-500 flex items-center gap-6">
+            <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/>
+              </svg>
+            </div>
+            <p class="font-bold text-slate-900" style="font-size: clamp(22px, 2.6vw, 34px);">親や先生に注意されて、<span class="highlight-coral">しぶしぶスマホを置いた</span></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 3: ポイント①（「依存」の正体） -->
+      <section class="slide">
+        <div class="mb-5">
+          <span class="title-badge">ポイント①</span>
+          <h2 class="slide-title">時間は長くても「依存」じゃない人もいる</h2>
+        </div>
+        <div class="grid grid-cols-2 gap-7 flex-1 items-stretch mb-5">
+          <div class="anim-item delay-1 bg-white rounded-3xl p-7 shadow-lg border-t-[10px] border-emerald-600 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-4 mb-5">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                  </svg>
+                </div>
+                <h3 class="font-black text-emerald-900" style="font-size: clamp(22px, 2.3vw, 32px);">プロゲーマー<br /><span class="text-emerald-700 text-xl font-bold">（eスポーツ選手）</span></h3>
+              </div>
+              <p class="font-bold text-slate-800 leading-relaxed" style="font-size: clamp(20px, 2.1vw, 28px);">長時間プレイしても、<br /><span class="highlight-amber">自分でコントロールでき</span>、<br />生活に支障がない。</p>
+            </div>
+            <div class="mt-4 bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3 text-emerald-900 font-black text-xl text-center">⭕ コントロールできている</div>
+          </div>
+          <div class="anim-item delay-2 bg-white rounded-3xl p-7 shadow-lg border-t-[10px] border-rose-600 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-4 mb-5">
+                <div class="w-16 h-16 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+                <h3 class="font-black text-rose-800" style="font-size: clamp(22px, 2.3vw, 32px);">依存<br /><span class="text-rose-600 text-xl font-bold">（ゲーム障害）</span></h3>
+              </div>
+              <p class="font-bold text-slate-800 leading-relaxed" style="font-size: clamp(20px, 2.1vw, 28px);">悪い結果になるとわかっていても、<br /><span class="highlight-coral">やめられない・減らせない</span><br /><span class="text-rose-700 font-black">（統制の喪失）</span></p>
+            </div>
+            <div class="mt-4 bg-rose-50 border border-rose-200 rounded-2xl px-5 py-3 text-rose-800 font-black text-xl text-center">❌ コントロールできない</div>
+          </div>
+        </div>
+        <div class="anim-item delay-3 bg-emerald-900 text-emerald-50 rounded-2xl px-7 py-4 flex items-center gap-4 shadow-md">
+          <span class="bg-amber-400 text-emerald-950 font-black px-3 py-1 rounded-lg text-lg shrink-0">補足</span>
+          <p class="font-bold" style="font-size: clamp(17px, 1.7vw, 23px);">WHO（世界保健機関）やアメリカ精神医学会も「ゲーム障害」を病気・研究対象に認定</p>
+        </div>
+      </section>
+
+      <!-- Slide 4: ポイント②（アクセルとブレーキ） -->
+      <section class="slide">
+        <div class="mb-6">
+          <span class="title-badge">ポイント②</span>
+          <h2 class="slide-title">脳の「アクセル」と「ブレーキ」の不調</h2>
+        </div>
+        <div class="flex flex-col gap-7 justify-center flex-1">
+          <div class="anim-item delay-1 bg-white rounded-3xl p-7 shadow-lg border-l-[12px] border-amber-500">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+                  </svg>
+                </div>
+                <h3 class="font-black text-amber-800" style="font-size: clamp(22px, 2.3vw, 32px);">アクセル（報酬系／線条体など）</h3>
+              </div>
+              <span class="bg-amber-100 text-amber-900 font-black px-4 py-1.5 rounded-full text-xl">過剰に反応 ▲▲▲</span>
+            </div>
+            <div class="w-full h-9 bg-slate-200 rounded-full overflow-hidden mb-4 p-1">
+              <div class="meter-fill meter-fill-accel h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500"></div>
+            </div>
+            <p class="font-bold text-slate-900" style="font-size: clamp(20px, 2.2vw, 30px);">「もっとやりたい！」という<span class="highlight-amber">快感の反応が強くなる</span></p>
+          </div>
+          <div class="anim-item delay-2 bg-white rounded-3xl p-7 shadow-lg border-l-[12px] border-emerald-700">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/>
+                  </svg>
+                </div>
+                <h3 class="font-black text-emerald-900" style="font-size: clamp(22px, 2.3vw, 32px);">ブレーキ（前頭前野・前帯状皮質）</h3>
+              </div>
+              <span class="bg-rose-100 text-rose-800 font-black px-4 py-1.5 rounded-full text-xl">働きが低下 ▼▼</span>
+            </div>
+            <div class="w-full h-9 bg-slate-200 rounded-full overflow-hidden mb-4 p-1">
+              <div class="meter-fill meter-fill-brake h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"></div>
+            </div>
+            <p class="font-bold text-slate-900" style="font-size: clamp(20px, 2.2vw, 30px);">我慢したり行動を止めたりする<span class="highlight-coral">働きが弱くなる</span></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 5: 研究データ① -->
+      <section class="slide">
+        <div class="mb-6">
+          <span class="title-badge">研究データ①</span>
+          <h2 class="slide-title">依存じゃなくても、脳の発達に影響する</h2>
+        </div>
+        <div class="flex flex-col gap-7 justify-center flex-1">
+          <div class="anim-item delay-1 bg-white rounded-3xl p-8 shadow-xl border-4 border-emerald-600 flex items-center gap-8">
+            <div class="shrink-0 w-36 h-36 rounded-3xl bg-emerald-900 text-white flex flex-col items-center justify-center shadow-md">
+              <span class="text-emerald-200 font-bold text-lg">追跡研究</span>
+              <span class="font-black text-5xl text-amber-300 leading-none my-1">3年</span>
+              <span class="text-emerald-100 font-bold text-base">後の脳</span>
+            </div>
+            <div>
+              <p class="font-black text-slate-900 leading-snug" style="font-size: clamp(24px, 2.6vw, 35px);">ネットの使用頻度が高い子どもは、<br /><span class="highlight-coral">3年後の脳の広範囲な発達に悪影響</span></p>
+              <p class="text-slate-600 font-bold text-xl mt-3">（Takeuchi et al., 2018）</p>
+            </div>
+          </div>
+          <div class="anim-item delay-2 bg-emerald-50 rounded-3xl p-7 px-9 border-2 border-emerald-300 flex items-center gap-6 shadow-md">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+            </div>
+            <p class="font-bold text-emerald-950 leading-snug" style="font-size: clamp(22px, 2.3vw, 31px);">影響する場所は、<br /><span class="highlight-amber">「言葉を理解する・考える力（言語性知能）」</span>と大きく重なっている</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 6: 研究データ② (A.webp を指定) -->
+      <section class="slide">
+        <div class="mb-4">
+          <span class="title-badge">研究データ②</span>
+          <h2 class="slide-title">ゲーム時間と「情報の伝わりやすさ」</h2>
+        </div>
+        <div class="grid grid-cols-12 gap-7 flex-1 items-center">
+          <div class="col-span-7 anim-item delay-1 bg-white rounded-3xl p-4 shadow-lg border-2 border-emerald-200 flex flex-col items-center justify-center h-full max-h-[470px]">
+            <img
+              src="A.webp"
+              alt="ゲーム時間の長さと白質内の水の拡散性の増加に関係があった領域（Takeuchi et al., 2016）"
+              class="w-full h-full max-h-[400px] object-contain rounded-xl"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <div style="display:none;" class="w-full h-[360px] rounded-xl bg-slate-100 border-2 border-dashed border-slate-300 items-center justify-center text-center p-6 text-slate-600 font-bold text-xl">
+              画像（A.webp）をHTMLと同じフォルダ（またはGitHubの同じ階層）に配置してください
+            </div>
+            <p class="mt-2 font-bold text-slate-700 text-lg">図1（Takeuchi et al., 2016）</p>
+          </div>
+          <div class="col-span-5 flex flex-col gap-6 justify-center">
+            <div class="anim-item delay-2 bg-white rounded-3xl p-6 shadow-md border-l-[10px] border-amber-400">
+              <p class="font-bold text-slate-900 leading-snug" style="font-size: clamp(20px, 2.1vw, 27px);">ゲーム時間が増えるほど、<br /><span class="bg-yellow-200 px-2 rounded">黄色い部分</span>（線条体付近・言語関連領域）の神経の束が<span class="highlight-amber">「まばら」</span>になる</p>
+            </div>
+            <div class="anim-item delay-3 bg-rose-50 rounded-3xl p-6 shadow-md border-2 border-rose-300">
+              <p class="font-black text-rose-900 leading-snug" style="font-size: clamp(21px, 2.2vw, 29px);">＝ 脳の中で<br /><span class="highlight-coral">「情報がうまく伝わりにくくなる」</span><br />傾向がある</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 7: メカニズム（時間の押し出し） -->
+      <section class="slide">
+        <div class="mb-6">
+          <span class="title-badge">メカニズム</span>
+          <h2 class="slide-title">大切な時間が「押し出される」</h2>
+        </div>
+        <div class="flex flex-col justify-center gap-8 flex-1">
+          <div class="anim-item delay-1 bg-white rounded-3xl p-7 shadow-lg border-2 border-emerald-200">
+            <div class="flex justify-between font-bold text-slate-600 text-lg mb-3">
+              <span>1日（24時間）のバランスイメージ</span>
+              <span class="text-rose-600 font-black">スマホが拡大 → 睡眠などが圧縮！</span>
+            </div>
+            <div class="w-full h-24 rounded-2xl overflow-hidden flex shadow-inner border border-slate-200">
+              <div class="squeeze-smart bg-gradient-to-r from-amber-500 to-rose-500 text-white flex items-center justify-center font-black whitespace-nowrap px-4 overflow-hidden" style="font-size: clamp(18px, 2vw, 26px);">スマホ・ゲーム時間 増加 ▸▸</div>
+              <div class="squeeze-life bg-emerald-700 text-emerald-50 flex items-center justify-center font-bold whitespace-nowrap px-3 overflow-hidden" style="font-size: clamp(16px, 1.8vw, 24px);">睡眠・学習・運動</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-6">
+            <div class="anim-item delay-2 bg-white rounded-3xl p-6 px-7 shadow-md border-l-[10px] border-rose-500">
+              <p class="font-bold text-slate-900 leading-relaxed" style="font-size: clamp(20px, 2.2vw, 28px);">スマホ・ゲームの時間が増えると、<br /><span class="highlight-coral">睡眠・学習・運動</span>の時間が奪われる</p>
+            </div>
+            <div class="anim-item delay-3 bg-emerald-50 rounded-3xl p-6 px-7 shadow-md border-l-[10px] border-emerald-600">
+              <p class="font-bold text-emerald-950 leading-relaxed" style="font-size: clamp(20px, 2.2vw, 28px);">特に<span class="highlight-amber">睡眠不足</span>は、<br />日々の学習や脳の発達に間接的なダメージを与える</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 8: 結論 -->
+      <section class="slide">
+        <div class="mb-6">
+          <span class="title-badge">結論</span>
+          <h2 class="slide-title">スマホ自体は「悪」ではない</h2>
+        </div>
+        <div class="grid grid-cols-12 gap-8 flex-1 items-center">
+          <div class="col-span-4 anim-item delay-1 flex items-center justify-center">
+            <svg viewBox="0 0 260 260" class="w-full max-w-[260px]" role="img" aria-label="スマホを賢く使うバランスのイラスト">
+              <circle cx="130" cy="130" r="118" fill="#d1fae5" />
+              <line x1="50" y1="92" x2="210" y2="92" stroke="#065f46" stroke-width="10" stroke-linecap="round"/>
+              <line x1="130" y1="44" x2="130" y2="210" stroke="#065f46" stroke-width="10" stroke-linecap="round"/>
+              <rect x="85" y="204" width="90" height="16" rx="8" fill="#064e3b"/>
+              <circle cx="130" cy="44" r="14" fill="#fbbf24" stroke="#064e3b" stroke-width="5"/>
+              <line x1="65" y1="92" x2="65" y2="148" stroke="#065f46" stroke-width="4"/>
+              <circle cx="65" cy="155" r="28" fill="#10b981" stroke="#ffffff" stroke-width="4"/>
+              <path d="M53,155 L62,164 L78,145" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <line x1="195" y1="92" x2="195" y2="148" stroke="#065f46" stroke-width="4"/>
+              <rect x="176" y="128" width="38" height="58" rx="8" fill="#0f172a" stroke="#ffffff" stroke-width="4"/>
+              <rect x="182" y="137" width="26" height="36" rx="3" fill="#ecfdf5"/>
+            </svg>
+          </div>
+          <div class="col-span-8 flex flex-col gap-6 justify-center">
+            <div class="anim-item delay-2 bg-white rounded-3xl p-7 px-8 shadow-md border-l-[12px] border-emerald-600">
+              <p class="font-bold text-slate-900 leading-relaxed" style="font-size: clamp(22px, 2.4vw, 32px);">スマホは、調べ学習や健康管理など、<br /><span class="text-emerald-700 font-black">役に立つ便利な道具</span></p>
+            </div>
+            <div class="anim-item delay-3 bg-amber-50 rounded-3xl p-7 px-8 shadow-lg border-l-[12px] border-amber-500">
+              <p class="font-black text-slate-900 leading-relaxed" style="font-size: clamp(24px, 2.6vw, 35px);">問題は道具ではなく、<br /><span class="highlight-coral">「無計画に使い続けること」</span></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 9: 最後の問いかけ -->
+      <section class="slide" style="background: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #0f766e 100%); color: #ffffff; justify-content: center; align-items: center; text-align: center;">
+        <div class="max-w-4xl w-full flex flex-col items-center gap-7">
+          <div class="anim-item bg-white/15 border border-white/30 rounded-full px-6 py-2 text-amber-300 font-black text-xl tracking-wide">最後の問いかけ（振り返り・ワーク）</div>
+          <p class="anim-item delay-1 font-bold text-emerald-50 leading-relaxed" style="font-size: clamp(24px, 2.6vw, 36px);">先生や親に注意されてスマホを置くのは、<br />本当に「自分の力」でしょうか？</p>
+          <p class="anim-item delay-2 font-bold text-emerald-100" style="font-size: clamp(22px, 2.4vw, 32px);">これから先、大人になっても誰も注意してくれません。</p>
+          <div class="anim-item delay-3 glow-box bg-white text-emerald-950 rounded-3xl px-10 py-8 border-4 border-amber-400 w-full mt-2">
+            <p class="font-black leading-snug" style="font-size: clamp(26px, 3vw, 40px);">「自分の脳と時間を守るために、<br />今日から<span class="text-rose-700 underline decoration-amber-400 decoration-8 underline-offset-4">自分で決めるルール</span>は何ですか？」</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Navigation -->
+      <footer id="controls" aria-label="スライド操作バー">
+        <div class="flex items-center gap-4 bg-white/85 backdrop-blur px-5 py-2 rounded-full shadow-md border border-emerald-900/10">
+          <span id="slideCounter" class="font-black text-emerald-900 text-lg tabular-nums">1 / 9</span>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill" style="width: 11.11%;"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="prevBtn" class="nav-btn btn-prev" type="button" aria-label="前のスライドへ">
+            <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+            前へ
+          </button>
+          <button id="nextBtn" class="nav-btn btn-next" type="button" aria-label="次のスライドへ">
+            次へ
+            <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const slideCounter = document.getElementById('slideCounter');
+      const progressFill = document.getElementById('progressFill');
+      const totalSlides = slides.length;
+      let currentIndex = 0;
+
+      function updateSlide(newIndex) {
+        if (newIndex < 0 || newIndex >= totalSlides) return;
+        currentIndex = newIndex;
+        slides.forEach((slide, idx) => {
+          slide.classList.remove('active', 'prev');
+          if (idx === currentIndex) slide.classList.add('active');
+          else if (idx < currentIndex) slide.classList.add('prev');
+        });
+        slideCounter.textContent = `${currentIndex + 1} / ${totalSlides}`;
+        progressFill.style.width = `${((currentIndex + 1) / totalSlides) * 100}%`;
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === totalSlides - 1;
+      }
+
+      prevBtn.addEventListener('click', () => updateSlide(currentIndex - 1));
+      nextBtn.addEventListener('click', () => updateSlide(currentIndex + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault(); updateSlide(currentIndex + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault(); updateSlide(currentIndex - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault(); updateSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault(); updateSlide(totalSlides - 1);
+        }
+      });
+
+      updateSlide(0);
+    })();
+  </script>
+</body>
+</html>
